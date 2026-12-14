@@ -125,8 +125,13 @@
     var children = age.slice(0, 3).reduce(function (a, x) { return a + x.cases; }, 0), adults = age.slice(3).reduce(function (a, x) { return a + x.cases; }, 0);
     var geoGroups = aggregateBy(filled, function (c) { return c.geo; });
     var units = geoGroups.map(function (g) {
-      var first = g.rows[0], cities = aggregateBy(g.rows.filter(function (c) { return Boolean(c.city); }), function (c) { return c.city; }).map(function (cg) { return { name: cg.key, cases: cg.rows.length, paymentText: mln(sum(cg.rows, "pay")) }; }).sort(function (a, b) { return b.cases - a.cases; });
-      return { name: g.key, level: first.geoLevel, code: first.geoCode, cases: g.rows.length, payment: sum(g.rows, "pay"), paymentText: mln(sum(g.rows, "pay")), pctCases: filled.length ? round1(g.rows.length / filled.length * 100) : 0, pctPayment: paid ? round1(sum(g.rows, "pay") / paid * 100) : 0, cities: cities, latlng: DATA.geoCoordinates[g.key] || null };
+      var first = g.rows[0], cities = aggregateBy(g.rows.filter(function (c) { return Boolean(c.city); }), function (c) { return c.city; }).map(function (cg) {
+        var coordinateKey = g.key + "|" + cg.key, cityMeta = (DATA.cityGeoMeta && DATA.cityGeoMeta[coordinateKey]) || {};
+        var cityProjects = unique(cg.rows.map(function (c) { return c.project; })), cityInstitutions = unique(cg.rows.map(function (c) { return c.institution; }));
+        return { name: cg.key, cases: cg.rows.length, payment: sum(cg.rows, "pay"), paymentText: mln(sum(cg.rows, "pay")), latlng: (DATA.cityCoordinates && DATA.cityCoordinates[coordinateKey]) || null, geoStatus: cityMeta.status || "review", geoNote: cityMeta.note || "Координаты не подтверждены.", projects: cityProjects, desc: "Проекты: " + cityProjects.join(", ") + " · Учреждений: " + cityInstitutions.length };
+      }).sort(function (a, b) { return b.cases - a.cases || a.name.localeCompare(b.name, "ru"); });
+      var locatedCases = cities.filter(function (c) { return c.latlng; }).reduce(function (total, c) { return total + c.cases; }, 0);
+      return { name: g.key, level: first.geoLevel, code: first.geoCode, cases: g.rows.length, payment: sum(g.rows, "pay"), paymentText: mln(sum(g.rows, "pay")), pctCases: filled.length ? round1(g.rows.length / filled.length * 100) : 0, pctPayment: paid ? round1(sum(g.rows, "pay") / paid * 100) : 0, cities: cities, hasCities: cities.some(function (c) { return Boolean(c.latlng); }), unmappedCases: g.rows.length - locatedCases, latlng: DATA.geoCoordinates[g.key] || null };
     }).sort(function (a, b) { return b.cases - a.cases || a.name.localeCompare(b.name, "ru"); });
 
     var institutions = aggregateBy(filled, function (c) { return c.institution; }).map(function (g) {
@@ -226,6 +231,7 @@
     pf.addEventListener("change", function () { STATE.project = pf.value; instSel = null; apply(); });
     $("#filter-reset").addEventListener("click", function () { STATE = { year: "all", quarter: "FY", manager: "all", project: "all" }; mapSel = null; instSel = null; apply(); });
     $("#map-reset").addEventListener("click", resetMapView);
+    $("#map-back").addEventListener("click", resetMapView);
   }
 
   function renderKpis(d) { setHtml("#kpi-bento", d.kpi.map(function (k) { var cls = "kpi" + (["collected", "paid"].indexOf(k.key) >= 0 ? " kpi--wide" : "") + (k.key === "anomaly" && k.value ? " kpi--warn" : ""); return '<article class="' + cls + '"><span class="kpi-label">' + esc(k.label) + '</span><span class="kpi-value">' + esc(k.valueText) + (k.unit ? '<span class="unit">' + esc(k.unit) + "</span>" : "") + '</span><span class="kpi-coverage">' + esc(k.coverage) + '</span><span class="kpi-note">' + esc(k.note) + "</span></article>"; }).join("")); }
@@ -234,18 +240,83 @@
   function renderPrograms(d) { setHtml("#programs-table", d.programs.rows.length ? '<table><caption>Портфель по проектам</caption><thead><tr><th>Проект</th><th class="num">Кейсы</th><th class="num">Оплата</th><th class="num">Медиана сбора</th><th class="num">Покрытие оплат</th></tr></thead><tbody>' + d.programs.rows.map(function (p) { return '<tr><td class="strong">' + esc(p.name) + '</td><td class="num">' + p.cases + '</td><td class="num">' + esc(p.paymentText) + '</td><td class="num">' + esc(p.medianText) + '</td><td class="num">' + p.coverageText + "</td></tr>"; }).join("") + "</tbody></table>" : empty("Нет проектов для отображения.")); setHtml("#programs-donut", '<div class="donut-wrap"><div class="donut-chart">' + donut(d.programs.rows) + '</div><div class="donut-legend">' + d.programs.rows.map(function (p, i) { return '<div><span class="legend__swatch" style="background:' + COLORS[i % COLORS.length] + '"></span><span>' + esc(p.name) + "</span><b>" + p.cases + " кс. · " + pctText(p.pctCases) + "</b></div>"; }).join("") + "</div></div>"); setText("#programs-note", "Медиана рассчитана по сумме сбора. Покрытие оплат — доля кейсов с числовой суммой оплаты. АП и ЗД объединены в старые проекты."); setText("#donut-sub", d.cohort.filled + " заполненных кейсов когорты"); }
   function renderMonthsTable(d) { setHtml("#months-table", '<table><caption>' + (STATE.year === "all" ? "События по годам" : "События по месяцам") + '</caption><thead><tr><th>Период</th><th class="num">Обращения</th><th class="num">Сумма оплат</th><th class="num">Кейсов с оплатой</th><th class="num">Открыли сбор</th><th class="num">Закрыли сбор</th></tr></thead><tbody>' + d.dynamics.months.map(function (m) { return '<tr><td class="strong">' + esc(m.label) + (m.flags.indexOf("partial") >= 0 ? ' <span class="tag tag--partial">неполный</span>' : "") + '</td><td class="num">' + m.appeals + '</td><td class="num">' + (m.paymentNumeric ? mln(m.paymentSum) : "—") + '</td><td class="num">' + m.paymentNumeric + '</td><td class="num">' + m.opened + '</td><td class="num">' + m.closed + "</td></tr>"; }).join("") + "</tbody></table>"); }
 
-  function defaultMapView() { if (!map) return; map.fitBounds([[41, 19], [82, 180]], { padding: [12, 12], animate: false }); }
-  function resetMapView() { mapSel = null; defaultMapView(); if (current) { var first = current.beneficiaries.map.units.filter(function (u) { return u.latlng; })[0]; if (first) selectUnit(first.name); } }
-  function renderMap(d) {
-    var box = $("#map-canvas"), units = d.beneficiaries.map.units.filter(function (u) { return u.latlng; }); markerByGeo = {};
-    if (!window.L) { box.innerHTML = empty("Карта не загрузилась. Все территории доступны в таблице ниже."); return; }
-    if (!map) { map = L.map(box, { zoomControl: true, attributionControl: true, scrollWheelZoom: false, minZoom: 2, maxZoom: 8 }); L.geoJSON(window.REPORT_BASEMAP || { type: "FeatureCollection", features: [] }, { style: function (f) { return { color: f.properties.name_en === "Russia" ? "#8A9A90" : "#BCC8C1", weight: f.properties.name_en === "Russia" ? 1.3 : .7, fillColor: f.properties.name_en === "Russia" ? "#F1F5F1" : "#F7F9F7", fillOpacity: 1 }; }, onEachFeature: function (f, l) { l.bindTooltip(f.properties.name, { sticky: true, direction: "top" }); } }).addTo(map); map.attributionControl.setPrefix(false).addAttribution("Границы: Natural Earth"); }
-    if (mapLayer) mapLayer.remove(); mapLayer = L.layerGroup().addTo(map);
-    units.forEach(function (u) { var marker = L.circleMarker(u.latlng, { radius: Math.min(24, 6 + Math.sqrt(u.cases) * 3), color: "#0A6E00", weight: 2, fillColor: "#0D9F00", fillOpacity: .68, bubblingMouseEvents: false, title: u.name }).addTo(mapLayer); marker.bindTooltip(esc(u.name) + ": " + u.cases + " " + plural(u.cases, "кейс", "кейса", "кейсов"), { direction: "top", offset: [0, -4] }); marker.bindPopup('<b>' + esc(u.name) + '</b><br>' + u.cases + ' кейсов · ' + esc(u.paymentText)); marker.on("click", function () { selectUnit(u.name); }); markerByGeo[u.name] = marker; });
-    defaultMapView(); setTimeout(function () { if (map) map.invalidateSize(false); }, 30);
-    var selected = units.filter(function (u) { return u.name === mapSel; })[0] || units[0]; if (selected) selectUnit(selected.name); else setHtml("#map-detail", empty("В выбранном срезе нет геоданных для карты."));
+  function defaultMapView(animate) {
+    if (!map) return;
+    var bounds = L.latLngBounds([[41, 19], [82, 180]]), canAnimate = animate && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (canAnimate) map.flyToBounds(bounds, { padding: [12, 12], duration: .65 });
+    else map.fitBounds(bounds, { padding: [12, 12], animate: false });
   }
-  function selectUnit(name) { if (!current) return; var u = current.beneficiaries.map.units.filter(function (x) { return x.name === name; })[0]; if (!u) return; mapSel = name; Object.keys(markerByGeo).forEach(function (k) { var m = markerByGeo[k]; m.setStyle({ color: k === name ? "#1F2933" : "#0A6E00", weight: k === name ? 4 : 2, fillOpacity: k === name ? .88 : .68 }); }); var html = '<div class="map-detail__head"><span class="map-detail__code">' + esc(u.code) + '</span><div><b>' + esc(u.name) + '</b> <span class="tag">' + esc(u.level) + "</span></div></div>" + '<div class="map-detail__grid"><div><span>Кейсы</span><b>' + u.cases + '</b></div><div><span>Доля кейсов</span><b>' + pctText(u.pctCases) + '</b></div><div><span>Сумма оплат</span><b>' + esc(u.paymentText) + '</b></div><div><span>Доля суммы оплат</span><b>' + pctText(u.pctPayment) + "</b></div></div>"; if (u.cities.length) html += '<div class="map-detail__cities"><span class="map-detail__label">Населённые пункты</span><ul>' + u.cities.map(function (c) { return "<li><b>" + esc(c.name) + "</b><span>" + c.cases + " кс. · " + esc(c.paymentText) + "</span></li>"; }).join("") + "</ul></div>"; else html += '<p class="map-detail__empty">Населённый пункт в источнике не указан или не распознан.</p>'; setHtml("#map-detail", html); }
+  function bubbleRadius(count) { return Math.min(28, 7 + Math.sqrt(count) * 3.2); }
+  function overviewText(d) {
+    var units = d ? d.beneficiaries.map.units : [], drillable = units.filter(function (u) { return u.hasCities; }).length;
+    return units.length + " территорий. Нажмите на пузырёк региона, чтобы увидеть города. Городская детализация доступна для " + drillable + " территорий.";
+  }
+  function showMapOverview(d) {
+    if (!d || !d.beneficiaries.map.units.length) { setHtml("#map-detail", empty("В выбранном срезе нет геоданных для карты.")); return; }
+    setHtml("#map-detail", '<div class="map-overview"><b>Все регионы</b><span>Выберите пузырёк на карте или строку в таблице ниже. Размер пузырька — число кейсов; клик по региону открывает его населённые пункты.</span></div>');
+  }
+  function resetMapView() {
+    if (!current || !map) return;
+    mapSel = null; renderRegionMarkers(current.beneficiaries.map.units); defaultMapView(true);
+    $("#map-nav").hidden = true; $("#map-canvas").dataset.level = "regions"; delete $("#map-canvas").dataset.region;
+    setText("#map-desc", overviewText(current)); showMapOverview(current);
+  }
+  function renderMap(d) {
+    var box = $("#map-canvas"); mapSel = null; markerByGeo = {};
+    if (!window.L) { box.innerHTML = empty("Карта не загрузилась. Все территории доступны в таблице ниже."); return; }
+    if (!map) {
+      map = L.map(box, { zoomControl: true, attributionControl: true, scrollWheelZoom: false, minZoom: 2, maxZoom: 12 }).setView([60, 90], 3);
+      L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", { maxZoom: 16, attribution: "Esri, HERE, Garmin, &copy; OpenStreetMap contributors, GIS User Community" }).addTo(map);
+      L.geoJSON(window.REPORT_BASEMAP || { type: "FeatureCollection", features: [] }, { style: function (f) { return { color: f.properties.name_en === "Russia" ? "#82968B" : "#BCC8C1", weight: f.properties.name_en === "Russia" ? .9 : .55, fillColor: "#F4F7F4", fillOpacity: .08 }; }, onEachFeature: function (f, l) { l.bindTooltip(f.properties.name, { sticky: true, direction: "top" }); } }).addTo(map);
+      map.attributionControl.setPrefix(false).addAttribution("Границы: Natural Earth");
+      map.on("zoomend", function () { box.dataset.zoom = String(map.getZoom()); });
+    }
+    resetMapView(); setTimeout(function () { if (map) { map.invalidateSize(false); defaultMapView(false); } }, 40);
+  }
+  function renderRegionMarkers(units) {
+    if (mapLayer) mapLayer.remove(); mapLayer = L.layerGroup().addTo(map); markerByGeo = {};
+    units.filter(function (u) { return u.latlng; }).forEach(function (u) {
+      var marker = L.circleMarker(u.latlng, { radius: bubbleRadius(u.cases), className: "region-bubble", color: "#087700", weight: 2, fillColor: "#18A999", fillOpacity: .72, bubblingMouseEvents: false, title: u.name });
+      var hint = u.hasCities ? "Нажмите, чтобы посмотреть города" : "Городская детализация отсутствует";
+      marker.bindTooltip('<div class="bubble-tooltip"><b>' + esc(u.name) + '</b><span>' + u.cases + " " + plural(u.cases, "кейс", "кейса", "кейсов") + '</span><small>' + hint + '</small></div>', { direction: "top", offset: [0, -5] });
+      marker.bindPopup('<b>' + esc(u.name) + '</b><br>' + u.cases + ' кейсов · ' + esc(u.paymentText) + (u.hasCities ? "" : "<br><small>В источнике нет подтверждённой городской детализации.</small>"));
+      marker.on("click", function () { selectUnit(u.name); if (!u.hasCities) marker.openPopup(); }); markerByGeo[u.name] = marker;
+      marker.on("add", function () { var el = marker.getElement(); if (!el) return; el.setAttribute("data-region", u.name); el.setAttribute("tabindex", "0"); el.setAttribute("role", "button"); el.setAttribute("aria-label", u.name + ": " + u.cases + " кейсов. " + hint); L.DomEvent.on(el, "keydown", function (event) { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); selectUnit(u.name); } }); });
+      marker.addTo(mapLayer);
+    });
+  }
+  function renderCityMarkers(unit) {
+    if (mapLayer) mapLayer.remove(); mapLayer = L.layerGroup().addTo(map); markerByGeo = {};
+    unit.cities.filter(function (c) { return c.latlng; }).forEach(function (c) {
+      var marker = L.circleMarker(c.latlng, { radius: bubbleRadius(c.cases), className: "city-bubble", color: "#075F55", weight: 2, fillColor: "#35B87F", fillOpacity: .76, bubblingMouseEvents: false, title: c.name });
+      marker.bindTooltip('<div class="bubble-tooltip"><b>' + esc(c.name) + '</b><span>' + c.cases + " " + plural(c.cases, "кейс", "кейса", "кейсов") + '</span><small>Нажмите для подробностей</small></div>', { direction: "top", offset: [0, -5] });
+      marker.bindPopup('<div class="city-popup"><b>' + esc(c.name) + '</b><strong>' + c.cases + " " + plural(c.cases, "кейс", "кейса", "кейсов") + ' · ' + esc(c.paymentText) + '</strong><p>' + esc(c.desc) + '</p><small>' + esc(c.geoNote) + '</small></div>');
+      markerByGeo["city:" + unit.name + "|" + c.name] = marker;
+      marker.on("add", function () { var el = marker.getElement(); if (!el) return; el.setAttribute("data-city", c.name); el.setAttribute("tabindex", "0"); el.setAttribute("role", "button"); el.setAttribute("aria-label", c.name + ": " + c.cases + " кейсов. Открыть подробности"); L.DomEvent.on(el, "keydown", function (event) { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); marker.openPopup(); } }); });
+      marker.addTo(mapLayer);
+    });
+  }
+  function showRegionDetail(u) {
+    var html = '<div class="map-detail__head"><span class="map-detail__code">' + esc(u.code) + '</span><div><b>' + esc(u.name) + '</b> <span class="tag">' + esc(u.level) + "</span></div></div>" + '<div class="map-detail__grid"><div><span>Кейсы</span><b>' + u.cases + '</b></div><div><span>Доля кейсов</span><b>' + pctText(u.pctCases) + '</b></div><div><span>Сумма оплат</span><b>' + esc(u.paymentText) + '</b></div><div><span>Доля суммы оплат</span><b>' + pctText(u.pctPayment) + "</b></div></div>";
+    if (u.cities.length) html += '<div class="map-detail__cities"><span class="map-detail__label">Населённые пункты</span><ul>' + u.cities.map(function (c) { return "<li><b>" + esc(c.name) + (c.latlng ? "" : ' <span class="tag tag--partial">сверить координаты</span>') + '</b><span>' + c.cases + " кс. · " + esc(c.paymentText) + "</span></li>"; }).join("") + "</ul></div>";
+    else html += '<p class="map-detail__empty">Населённый пункт в источнике не указан или не распознан.</p>';
+    if (u.unmappedCases) html += '<p class="map-detail__empty">На городском уровне не отображено ' + u.unmappedCases + " " + plural(u.unmappedCases, "кейс", "кейса", "кейсов") + ': населённый пункт не указан или его координаты требуют сверки.</p>';
+    setHtml("#map-detail", html);
+  }
+  function selectUnit(name) {
+    if (!current || !map) return;
+    var u = current.beneficiaries.map.units.filter(function (x) { return x.name === name; })[0]; if (!u) return;
+    mapSel = name; showRegionDetail(u);
+    if (!u.hasCities) { setText("#map-desc", u.name + ": " + u.cases + " кейсов. Подтверждённых населённых пунктов для перехода нет."); return; }
+    renderCityMarkers(u); $("#map-nav").hidden = false;
+    setHtml("#map-breadcrumbs", '<button type="button" id="breadcrumb-all">Все регионы</button><span aria-hidden="true">/</span><span aria-current="page">' + esc(u.name) + "</span>");
+    $("#breadcrumb-all").addEventListener("click", resetMapView);
+    $("#map-canvas").dataset.level = "cities"; $("#map-canvas").dataset.region = u.name;
+    setText("#map-desc", u.name + ": " + u.cities.filter(function (c) { return c.latlng; }).length + " населённых пунктов с подтверждёнными координатами. Нажмите на пузырёк города для подробностей.");
+    var points = u.cities.filter(function (c) { return c.latlng; }).map(function (c) { return c.latlng; }), canAnimate = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (points.length === 1) map.flyTo(points[0], 9, { animate: canAnimate, duration: .65 });
+    else map.flyToBounds(L.latLngBounds(points).pad(.25), { padding: [28, 28], maxZoom: 9, animate: canAnimate, duration: .65 });
+  }
   function renderGeoTable(d) { var units = d.beneficiaries.map.units; setHtml("#geo-table", units.length ? '<table><caption>Территории выбранного среза; строки работают как клавиатурная альтернатива карте</caption><thead><tr><th>Территория</th><th>Уровень</th><th class="num">Кейсы</th><th class="num">Доля кейсов</th><th class="num">Сумма оплат</th><th class="num">Доля суммы</th><th>Населённые пункты</th></tr></thead><tbody>' + units.map(function (u) { return '<tr class="geo-row" data-geo="' + esc(u.name) + '" tabindex="0"><td class="strong">' + esc(u.name) + '</td><td>' + esc(u.level) + '</td><td class="num">' + u.cases + '</td><td class="num">' + pctText(u.pctCases) + '</td><td class="num">' + esc(u.paymentText) + '</td><td class="num">' + pctText(u.pctPayment) + '</td><td>' + esc(u.cities.length ? u.cities.map(function (c) { return c.name; }).join(", ") : "—") + "</td></tr>"; }).join("") + "</tbody></table>" : empty("География не заполнена.")); $$(".geo-row").forEach(function (tr) { function go() { selectUnit(tr.dataset.geo); if (markerByGeo[tr.dataset.geo]) markerByGeo[tr.dataset.geo].openPopup(); } tr.addEventListener("click", go); tr.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } }); }); }
 
   function instRow(i) { return '<tr class="row-link" data-inst="' + esc(i.name) + '" tabindex="0"><td class="strong">' + esc(i.name) + '</td><td class="num">' + i.cases + '</td><td class="num">' + esc(i.paymentText) + '</td><td class="num">' + pctText(i.pct) + "</td></tr>"; }
@@ -279,7 +350,7 @@
     var k = kpiByKey(d); setText("#hero-lead", "В срезе " + k.filled.value + " " + plural(k.filled.value, "заполненный кейс", "заполненных кейса", "заполненных кейсов") + ": сбор " + mln(k.collected.value) + ", оплата " + mln(k.paid.value) + ". Отчёт показывает этапы работы менеджеров, а не только финансовый итог.");
     setText("#chart-events-title", STATE.year === "all" ? "Обращения и оплаты по годам" : "Обращения и оплаты по месяцам"); setText("#chart-events-desc", k.appeals.value + " обращений по дате письма и " + k.payments.value + " оплат по дате платежа в календарном периоде."); setText("#chart-payments-title", STATE.year === "all" ? "Суммы оплат по годам" : "Суммы оплат по месяцам");
     setHtml("#insight-events", d.dynamics.insights.length ? "<strong>Ориентир.</strong> " + esc(d.dynamics.insights.join(" ")) : ""); var cov = d.dynamics.coverage; setHtml("#insight-payments", "<strong>Покрытие сумм по датам.</strong> В календарном периоде распределено <strong>" + mln(cov.sumWithDate) + " из " + mln(cov.sumTotal) + "</strong>. У " + cov.withoutDateCount + " кейсов есть числовая оплата, но нет даты платежа (" + mln(cov.withoutDateSum) + ")."); setText("#footnote-events", d.dynamics.notes.join(" ")); setText("#footnote-months", "Сумма оплат относится к дате платежа. Она не обязана совпадать с суммой оплаты всей когорты.");
-    setText("#programs-lead", "Структура портфеля выбранного среза. Это не оценка эффективности проектов; АП и ЗД объединены в сегмент «Старые проекты»."); setText("#age-desc", d.beneficiaries.ageKnown + " из " + d.beneficiaries.ageTotal + " кейсов: " + d.beneficiaries.children + " детских и " + d.beneficiaries.adults + " взрослых (" + d.beneficiaries.childrenPct + "% детей среди известного возраста)."); setText("#map-desc", d.beneficiaries.map.unitCount + " территорий. Размер точки — число кейсов; нажмите на точку или строку таблицы."); setText("#map-note", "Координаты обзорные: центр региона, федерального округа или страны. Это не адреса подопечных. В 2024 году преобладают федеральные округа."); setText("#geo-note", "Смешанная гранулярность источника сохранена: федеральные округа не выдаются за субъекты РФ."); setText("#quality-sub", "Проверки: " + d.periodLabel + ", " + d.cohort.filled + " заполненных кейсов"); setHtml("#cohort-callout", "<strong>Когорта среза.</strong> Год — лист реестра. Для квартала берутся кейсы, у которых самая ранняя распознанная дата внутри года попадает в этот квартал. В срезе " + d.cohort.rows + " записей, из них " + d.cohort.filled + " заполненных кейсов.");
+    setText("#programs-lead", "Структура портфеля выбранного среза. Это не оценка эффективности проектов; АП и ЗД объединены в сегмент «Старые проекты»."); setText("#age-desc", d.beneficiaries.ageKnown + " из " + d.beneficiaries.ageTotal + " кейсов: " + d.beneficiaries.children + " детских и " + d.beneficiaries.adults + " взрослых (" + d.beneficiaries.childrenPct + "% детей среди известного возраста)."); setText("#map-desc", overviewText(d)); setText("#map-note", "Регионы и города показаны обзорными координатами, а не адресами подопечных. Подложка Esri Light Gray загружается из сети; при её недоступности остаётся локальный контурный фон Natural Earth."); setText("#geo-note", "Смешанная гранулярность источника сохранена: федеральные округа не выдаются за субъекты РФ."); setText("#quality-sub", "Проверки: " + d.periodLabel + ", " + d.cohort.filled + " заполненных кейсов"); setHtml("#cohort-callout", "<strong>Когорта среза.</strong> Год — лист реестра. Для квартала берутся кейсы, у которых самая ранняя распознанная дата внутри года попадает в этот квартал. В срезе " + d.cohort.rows + " записей, из них " + d.cohort.filled + " заполненных кейсов.");
     renderKpis(d); renderHero(d); renderFunnel(d); renderPrograms(d); setHtml("#chart-events", chartEvents(d)); setHtml("#chart-payments", chartPayments(d)); renderMonthsTable(d); setHtml("#chart-age", chartAge(d)); renderMap(d); renderGeoTable(d); renderPartners(d); renderOperations(d); renderMethod(d);
     var params = new URLSearchParams(); params.set("year", STATE.year); params.set("q", STATE.quarter); if (STATE.manager !== "all") params.set("manager", STATE.manager); if (STATE.project !== "all") params.set("project", STATE.project); var url = "?" + params.toString(); setText("#cta-url", url); try { window.history.replaceState(null, "", url); } catch (e) {}
   }
