@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Адресные кейсы · аналитика работы проектных менеджеров — БФ «Помощь»</title>
+<meta name="description" content="Обезличенная аналитика адресных кейсов БФ «Помощь» за 2023–2026 годы: работа проектных менеджеров, проекты, учреждения, география, оплаты и незавершённые этапы.">
+<meta name="robots" content="noindex, nofollow">
+  <link rel="stylesheet" crossorigin href="./assets/index-C30_g3SM.css">
+</head>
+<body>
+<a class="skip-link" href="#main">Перейти к содержанию</a>
+
+<header class="topbar">
+  <div class="wrap topbar__inner">
+    <div class="brand"><span class="brand__mark">П</span><span>БФ «Помощь»</span><span class="brand__sub">· адресные кейсы</span></div>
+    <nav class="nav" aria-label="Разделы отчёта">
+      <a href="#summary">Сводка</a><a href="#dynamics">Динамика</a><a href="#funnel">Воронка</a>
+      <a href="#programs">Проекты</a><a href="#beneficiaries">Получатели</a><a href="#partners">Партнёры</a>
+      <a href="#operations">Действия</a><a href="#methodology">Методология</a>
+    </nav>
+  </div>
+  <div class="periodbar">
+    <div class="wrap periodbar__inner">
+      <div class="periodbar__group periodbar__group--years">
+        <span class="periodbar__label">Период</span>
+        <div class="periodbar__tabs" id="year-tabs" role="group" aria-label="Год отчёта"></div>
+      </div>
+      <div class="periodbar__group" id="quarter-group">
+        <span class="periodbar__label">Квартал</span>
+        <div class="periodbar__tabs" id="quarter-tabs" role="group" aria-label="Квартал отчёта"></div>
+      </div>
+      <div class="filter-field">
+        <label class="periodbar__label" for="manager-filter">Менеджер</label>
+        <select id="manager-filter" class="filter-select" aria-describedby="filter-note"></select>
+      </div>
+      <div class="filter-field filter-field--project">
+        <label class="periodbar__label" for="project-filter">Проект</label>
+        <select id="project-filter" class="filter-select" aria-describedby="filter-note"></select>
+      </div>
+      <button type="button" class="filter-reset" id="filter-reset">Сбросить</button>
+      <div class="periodbar__state"><span class="badge" data-cutoff>Данные на 09.12.2026</span></div>
+    </div>
+    <div class="wrap filter-note" id="filter-note" aria-live="polite"></div>
+  </div>
+</header>
+
+<section class="hero">
+  <div class="wrap hero__grid">
+    <div>
+      <span class="eyebrow" id="hero-eyebrow">Аналитика адресных кейсов · все годы</span>
+      <h1>Работа проектных менеджеров: <span>от обращения до закрывающего акта</span></h1>
+      <p class="hero__lead" id="hero-lead">Как устроен портфель адресных кейсов, где он находится сейчас и какие этапы требуют внимания проектного отдела.</p>
+      <div class="badges">
+        <span class="badge badge--accent" id="hero-period">Все годы · 2023–2026</span>
+        <span class="badge">Обезличенные данные · без ФИО и диагнозов</span>
+        <span class="badge badge--warn" id="hero-warn">Есть неполные данные</span>
+      </div>
+    </div>
+    <div class="hero__figure" id="hero-figure" aria-live="polite"></div>
+  </div>
+</section>
+
+<main id="main">
+<section class="section" id="summary">
+  <div class="wrap">
+    <div class="section__head reveal">
+      <span class="section__num">01 / Сводка</span><h2>Портфель в цифрах — и в вопросах</h2>
+      <p class="section__lead" id="summary-lead">Итоги пересчитываются по выбранному срезу. Под каждым числом указано покрытие: сколько записей стоит за показателем.</p>
+    </div>
+    <div class="bento reveal" id="kpi-bento"></div>
+    <div class="callout callout--ok reveal" style="margin-top:24px"><strong>Как читать покрытие.</strong> Если сумма посчитана по 39 кейсам из 43, у остальных поле суммы не заполнено числом. Это отсутствие данных, а не нулевая сумма.</div>
+    <div class="callout reveal" style="margin-top:16px" id="cohort-callout"></div>
+  </div>
+</section>
+
+<section class="section section--soft" id="dynamics">
+  <div class="wrap">
+    <div class="section__head reveal"><span class="section__num">02 / Динамика</span><h2>События во времени</h2>
+      <p class="section__lead" id="dynamics-lead">Обращение относится к месяцу письма, оплата — к месяцу платежа. Для всех лет графики агрегируются по годам.</p></div>
+    <div class="stack">
+      <article class="chart-card reveal">
+        <div class="chart-head"><div><div class="chart-title" id="chart-events-title">Обращения и оплаты</div><div class="chart-desc" id="chart-events-desc"></div></div>
+          <div class="legend"><span class="legend__item"><span class="legend__swatch" style="background:var(--series-1)"></span>Обращения</span><span class="legend__item"><span class="legend__swatch" style="background:var(--series-2)"></span>Оплаты</span><span class="legend__item"><span class="legend__swatch legend__swatch--chip"></span>Значение над столбцом</span></div>
+        </div>
+        <div id="chart-events"></div><div class="chart-insight" id="insight-events"></div><p class="footnote" id="footnote-events"></p>
+      </article>
+      <article class="chart-card reveal">
+        <div class="chart-head"><div><div class="chart-title" id="chart-payments-title">Суммы оплат и число оплативших кейсов</div><div class="chart-desc" id="chart-payments-desc">Столбцы — сумма оплат по дате платежа. Линия — число кейсов с оплатой.</div></div>
+          <div class="legend"><span class="legend__item"><span class="legend__swatch" style="background:var(--series-1)"></span>Сумма оплат, млн ₽</span><span class="legend__item"><span class="legend__swatch legend__swatch--dash"></span>Кейсы с оплатой</span></div>
+        </div>
+        <div id="chart-payments"></div><div class="chart-insight" id="insight-payments"></div>
+      </article>
+      <article class="chart-card reveal"><div class="chart-head"><div><div class="chart-title">Таблица для сверки</div><div class="chart-desc">Те же события в табличном виде.</div></div></div><div class="table-wrap" id="months-table"></div><p class="footnote" id="footnote-months"></p></article>
+      <article class="card reveal"><div class="chart-title">Как читать динамику</div><ul class="checklist" style="margin-top:12px">
+        <li><b>Обращения и оплаты</b> — разные события; один кейс может попасть в разные месяцы.</li>
+        <li><b>Отсутствие значения</b> не всегда означает отсутствие работы: проверяйте покрытие полей.</li>
+        <li><b>Сумма когорты</b> и сумма помесячных платежей различаются: у части оплат нет даты платежа или она вне выбранного периода.</li>
+        <li>При выборе <b>всех лет</b> каждая точка — календарный год, а не месяц.</li>
+      </ul></article>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="funnel"><div class="wrap">
+  <div class="section__head reveal"><span class="section__num">03 / Воронка</span><h2>Движение заполненных кейсов</h2><p class="section__lead" id="funnel-lead">Накопленный прогресс кейсов выбранной когорты. Это не конверсия годового потока.</p></div>
+  <div class="cols"><article class="card reveal"><div class="chart-title" id="funnel-title">Этапы документирования</div><div class="card__sub" style="margin-bottom:12px" id="funnel-sub"></div><div id="funnel-bars"></div></article>
+    <article class="card card--accent reveal"><div class="chart-title">Что в этой воронке нет</div><ul class="checklist" style="margin-top:12px">
+      <li>Этапа «помощь получена»: даты оказания услуги в источнике неоднородны.</li><li>Возвратов, перенаправлений и остатков средств: их нет в исходном реестре.</li><li>Социального эффекта: акт подтверждает документальное закрытие, а не изменение состояния человека.</li>
+    </ul></article></div>
+</div></section>
+
+<section class="section section--soft" id="programs"><div class="wrap">
+  <div class="section__head reveal"><span class="section__num">04 / Проекты</span><h2>Портфель и стоимость</h2><p class="section__lead" id="programs-lead">Структура портфеля, а не оценка эффективности проектов. АП и ЗД объединены в сегмент «Старые проекты».</p></div>
+  <div class="cols"><article class="chart-card reveal"><div class="chart-head"><div><div class="chart-title">Портфель по проектам</div><div class="chart-desc">Кейсы, оплата, медиана и покрытие числовыми суммами оплаты.</div></div></div><div class="table-wrap" id="programs-table"></div><p class="footnote" id="programs-note"></p></article>
+    <article class="chart-card reveal"><div class="chart-head"><div><div class="chart-title">Доля кейсов по проектам</div><div class="chart-desc" id="donut-sub"></div></div></div><div id="programs-donut"></div></article></div>
+</div></section>
+
+<section class="section" id="beneficiaries"><div class="wrap">
+  <div class="section__head reveal"><span class="section__num">05 / Получатели</span><h2>Кому адресована помощь</h2><p class="section__lead" id="benef-lead">Возраст рассчитан на дату письма. На карте публикуются только территории и населённые пункты — без адресов, ФИО и диагнозов.</p></div>
+  <div class="beneficiaries-grid">
+    <article class="chart-card reveal"><div class="chart-head"><div><div class="chart-title">Возрастные группы</div><div class="chart-desc" id="age-desc"></div></div></div><div id="chart-age"></div></article>
+    <article class="chart-card reveal map-card"><div class="chart-head"><div><div class="chart-title">География кейсов</div><div class="chart-desc" id="map-desc">Размер точки показывает число кейсов. Нажмите на точку для детализации.</div></div><button class="map-reset" id="map-reset" type="button">Показать всю карту</button></div>
+      <div class="map-legend" aria-hidden="true"><span>Меньше кейсов</span><i class="map-legend__dot map-legend__dot--s"></i><i class="map-legend__dot map-legend__dot--m"></i><i class="map-legend__dot map-legend__dot--l"></i><span>Больше</span></div>
+      <div id="map-canvas" class="map-canvas" role="region" aria-label="Интерактивная географическая карта кейсов"></div>
+      <div class="map-detail" id="map-detail" aria-live="polite"></div><p class="footnote" id="map-note"></p>
+    </article>
+  </div>
+  <article class="chart-card reveal" style="margin-top:24px"><div class="chart-head"><div><div class="chart-title">Удельный вес территорий</div><div class="chart-desc">Доля кейсов и доля суммы оплат от итогов выбранного среза.</div></div></div><div class="table-wrap" id="geo-table"></div><p class="footnote" id="geo-note"></p></article>
+</div></section>
+
+<section class="section section--soft" id="partners"><div class="wrap">
+  <div class="section__head reveal"><span class="section__num">06 / Партнёры и менеджеры</span><h2>С кем и кем ведётся работа</h2><p class="section__lead" id="partners-lead">Раздел помогает увидеть портфель учреждения и нагрузку менеджеров. Это не рейтинг людей: проекты и сложность кейсов различаются.</p></div>
+  <div class="cols cols--even partners-top">
+    <article class="chart-card reveal"><div class="chart-head"><div><div class="chart-title">Учреждения</div><div class="chart-desc">Выберите строку, чтобы увидеть связанные кейсы выбранного среза.</div></div></div><div class="table-wrap" id="institutions-table"></div><div id="other-institutions" hidden></div><p class="footnote" id="partners-footnote"></p></article>
+    <article class="chart-card reveal"><div class="chart-head"><div><div class="chart-title">Менеджеры: нагрузка, не рейтинг</div><div class="chart-desc">Поле менеджера есть только в реестре 2026 года.</div></div></div><div class="table-wrap" id="managers-table"></div><p class="footnote" id="managers-note"></p></article>
+  </div>
+  <article class="card reveal inst-detail" id="inst-detail" aria-live="polite"></article>
+</div></section>
+
+<section class="section" id="operations"><div class="wrap">
+  <div class="section__head reveal"><span class="section__num">07 / Рабочая очередь</span><h2>Где нужны действия</h2><p class="section__lead" id="ops-lead">Это навигатор для проверки незавершённых этапов, а не список просрочек и не оценка работы менеджеров.</p></div>
+  <div class="action-guide reveal"><div><strong>Зачем нужен раздел.</strong> Он показывает, какие записи стоит открыть в реестре и что уточнить: статус сбора, оплату, закрывающий акт или исходные даты.</div><ol><li>Выберите период, менеджера и проект.</li><li>Посмотрите рекомендуемое действие по кейсу.</li><li>Сверьте статус с учреждением и документами.</li><li>Обновите исходный реестр — отчёт пересчитается после следующей выгрузки.</li></ol><p>Отсутствие даты акта не доказывает просрочку. Медиана длительности этапа — ориентир по когорте, а не SLA; p90 при малом числе наблюдений особенно ориентировочен.</p></div>
+  <div class="cols"><article class="card reveal"><div class="chart-title">Очередь проверки</div><div class="card__sub" style="margin-bottom:16px" id="ops-priority"></div><div class="table-wrap table-wrap--queue" id="ops-queue"></div><ul class="checklist" id="ops-notes" style="margin-top:18px"></ul></article>
+    <article class="chart-card reveal"><div class="chart-head"><div><div class="chart-title">Скорость завершённых переходов</div><div class="chart-desc">Медиана и 90-й перцентиль в днях; n — число пар заполненных дат.</div></div></div><div id="chart-speeds"></div><div class="table-wrap" id="ops-stages" style="margin-top:16px"></div><p class="footnote">Длительность считается только там, где заполнены обе даты. Отрицательные переходы исключаются из скорости и требуют проверки источника.</p></article></div>
+</div></section>
+
+<section class="section section--soft" id="methodology"><div class="wrap">
+  <div class="section__head reveal"><span class="section__num">08 / Методология</span><h2>Прозрачность, качество и границы</h2><p class="section__lead">Каждое число сопровождается знаменателем и оговорками. Обезличенные кейсы используются только для пересчёта выбранного среза.</p></div>
+  <div class="cols"><article class="card reveal"><div class="chart-title">Определения показателей</div><div class="table-wrap" style="margin-top:12px;border:0"><table><thead><tr><th style="width:190px">Показатель</th><th>Как считается</th></tr></thead><tbody id="method-definitions"></tbody></table></div></article>
+    <article class="card reveal"><div class="chart-title">Качество данных и разбор ошибок</div><div class="card__sub" style="margin-bottom:14px" id="quality-sub"></div><ul class="checklist" id="quality-list"></ul></article></div>
+  <div class="cols" style="margin-top:24px"><article class="card reveal"><div class="chart-title">Что считать ошибкой</div><div class="table-wrap" style="margin-top:12px"><table><thead><tr><th style="width:180px">Тип записи</th><th>Как обнаруживается и что с ней делается</th></tr></thead><tbody id="error-policy"></tbody></table></div></article>
+    <article class="card reveal"><div class="chart-title">Оговорки выбранного среза</div><ul class="checklist" id="method-caveats" style="margin-top:12px"></ul></article></div>
+  <div class="cols" style="margin-top:24px"><article class="card reveal"><div class="chart-title">Что требует выгрузки из Битрикс24</div><div class="table-wrap" style="margin-top:12px" id="method-missing"></div></article>
+    <article class="card reveal"><div class="chart-title">Источники данных</div><ul class="checklist" id="meta-sources" style="margin-top:12px"></ul></article></div>
+</div></section>
+
+<section class="section section--tight"><div class="wrap"><div class="cta reveal"><div><h3>Ссылка сохраняет выбранный срез</h3><p>Год, квартал, менеджер и проект записываются в адрес страницы: <span id="cta-url">?year=all&amp;q=FY</span>. Данные подгружаются из отдельного обезличенного JSON-файла.</p></div><div class="stack--sm"><a class="btn" href="#summary">К сводке показателей</a><a class="btn btn--ghost" href="#methodology">Методология и источники</a></div></div></div></section>
+</main>
+
+<footer class="footer"><div class="wrap"><div class="footer__grid">
+  <div><h4>Отчёт</h4><p id="meta-version">—</p><p>БФ «Помощь» · аналитика адресных проектов.</p></div>
+  <div><h4>Данные</h4><p id="meta-source">—</p><p id="meta-cutoff">—</p></div>
+  <div><h4>Контакты</h4><p id="meta-contact">—</p></div>
+  <div><h4>Ограничения</h4><p id="meta-disclaimer">—</p><p>ФИО, диагнозы, адреса и ссылки на документы не публикуются.</p></div>
+</div><div class="footer__bottom"><span>Обезличенная версия · доступ по ссылке</span><span>Карта работает локально · границы Natural Earth</span></div></div></footer>
+<p id="data-error" hidden style="padding:24px;text-align:center">Не удалось загрузить данные отчёта. Обновите страницу или проверьте файл data/report.json.</p>
+<script defer src="assets/vendor/leaflet/leaflet.js"></script>
+<script defer src="assets/basemap.js"></script>
+<script defer src="assets/report.js"></script>
+</body>
+</html>
